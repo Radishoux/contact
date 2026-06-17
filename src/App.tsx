@@ -22,6 +22,13 @@ type Clue = {
   result?: string;
 };
 
+type RoundSummary = {
+  id: string;
+  winnerName: string;
+  defenderName: string;
+  secretWord: string;
+};
+
 type GameState = {
   players: Player[];
   defenderId: string;
@@ -29,6 +36,9 @@ type GameState = {
   prefixLength: number;
   usedWords: string[];
   clues: Clue[];
+  roundNumber: number;
+  history: RoundSummary[];
+  activeChallengeId?: string;
   winnerId?: string;
 };
 
@@ -60,6 +70,26 @@ function getInitialState(): GameState {
     prefixLength: 1,
     usedWords: [],
     clues: [],
+    roundNumber: 1,
+    history: [],
+  };
+}
+
+function hydrateGameState(saved: string): GameState {
+  const parsed = JSON.parse(saved) as Partial<GameState>;
+  const fallback = getInitialState();
+
+  return {
+    ...fallback,
+    ...parsed,
+    players: parsed.players?.length ? parsed.players : fallback.players,
+    defenderId: parsed.defenderId ?? fallback.defenderId,
+    secretWord: parsed.secretWord ?? "",
+    prefixLength: parsed.prefixLength ?? 1,
+    usedWords: parsed.usedWords ?? [],
+    clues: parsed.clues ?? [],
+    roundNumber: parsed.roundNumber ?? 1,
+    history: parsed.history ?? [],
   };
 }
 
@@ -69,7 +99,7 @@ function App() {
     if (!saved) return getInitialState();
 
     try {
-      return JSON.parse(saved) as GameState;
+      return hydrateGameState(saved);
     } catch {
       return getInitialState();
     }
@@ -82,6 +112,7 @@ function App() {
   const [contactPlayerId, setContactPlayerId] = useState("");
   const [contactGuess, setContactGuess] = useState("");
   const [activeContactClueId, setActiveContactClueId] = useState("");
+  const [clueDetails, setClueDetails] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -96,9 +127,16 @@ function App() {
   const activeContactClue = openClues.find(
     (clue) => clue.id === activeContactClueId,
   );
+  const activeChallenge = openClues.find(
+    (clue) => clue.id === game.activeChallengeId,
+  );
+  const isChallengeLocked = Boolean(activeChallenge);
   const contactPlayers = attackers.filter(
     (player) => player.id !== activeContactClue?.giverId,
   );
+  const progressPercent = hasRound
+    ? Math.round((game.prefixLength / game.secretWord.length) * 100)
+    : 0;
 
   const playerNames = useMemo(
     () =>
@@ -133,6 +171,12 @@ function App() {
         ...current,
         players,
         defenderId,
+        activeChallengeId:
+          current.activeChallengeId &&
+          current.clues.find((clue) => clue.id === current.activeChallengeId)?.giverId ===
+            playerId
+            ? undefined
+            : current.activeChallengeId,
         clues: current.clues.map((clue) => ({
           ...clue,
           contacts: clue.contacts.filter((contact) => contact.playerId !== playerId),
@@ -161,6 +205,7 @@ function App() {
       prefixLength: 1,
       usedWords: [],
       clues: [],
+      activeChallengeId: undefined,
       winnerId: undefined,
     }));
     setSetupWord("");
@@ -174,6 +219,11 @@ function App() {
 
     if (!hasRound) {
       setError("Start a round before adding clues.");
+      return;
+    }
+
+    if (isChallengeLocked) {
+      setError("A challenge is active. Resolve it before adding another clue.");
       return;
     }
 
@@ -226,6 +276,11 @@ function App() {
       return;
     }
 
+    if (isChallengeLocked) {
+      setError("Challenge has been called. No more contacts can join.");
+      return;
+    }
+
     const clue = game.clues.find((candidate) => candidate.id === activeContactClueId);
     if (clue?.giverId === contactPlayerId) {
       setError("The clue giver cannot contact their own clue.");
@@ -250,9 +305,29 @@ function App() {
     setError("");
   }
 
+  function addClueDetail(clueId: string) {
+    const detail = clueDetails[clueId]?.trim();
+    if (!detail) return;
+
+    setGame((current) => ({
+      ...current,
+      clues: current.clues.map((clue) =>
+        clue.id === clueId
+          ? {
+              ...clue,
+              text: `${clue.text}\n${detail}`,
+            }
+          : clue,
+      ),
+    }));
+    setClueDetails((current) => ({ ...current, [clueId]: "" }));
+  }
+
   function defenderSolved(clueId: string) {
     setGame((current) => ({
       ...current,
+      activeChallengeId:
+        current.activeChallengeId === clueId ? undefined : current.activeChallengeId,
       clues: current.clues.map((clue) =>
         clue.id === clueId
           ? {
@@ -263,6 +338,15 @@ function App() {
           : clue,
       ),
     }));
+  }
+
+  function startChallenge(clueId: string) {
+    setGame((current) => ({
+      ...current,
+      activeChallengeId: clueId,
+    }));
+    setActiveContactClueId("");
+    setError("");
   }
 
   function resolveChallenge(clueId: string) {
@@ -279,14 +363,28 @@ function App() {
         current.prefixLength + 1,
         current.secretWord.length,
       );
+      const winnerName = playerNames.get(clue.giverId) ?? "The clue giver";
+      const defenderName = playerNames.get(current.defenderId) ?? "Defender";
 
       return {
         ...current,
+        activeChallengeId: undefined,
         prefixLength:
           matchingContact || isWinningWord
             ? nextPrefixLength
             : current.prefixLength,
         winnerId: isWinningWord ? clue.giverId : current.winnerId,
+        history: isWinningWord
+          ? [
+              {
+                id: createId(),
+                winnerName,
+                defenderName,
+                secretWord: current.secretWord,
+              },
+              ...current.history,
+            ].slice(0, 5)
+          : current.history,
         clues: current.clues.map((candidate) => {
           if (candidate.id !== clueId) return candidate;
 
@@ -294,7 +392,7 @@ function App() {
             return {
               ...candidate,
               status: "winner",
-              result: `${playerNames.get(clue.giverId)} revealed the defender's word and wins the round.`,
+              result: `${winnerName} revealed "${titleCase(secretWord)}" and wins the round.`,
             };
           }
 
@@ -324,9 +422,16 @@ function App() {
       prefixLength: 1,
       usedWords: [],
       clues: [],
+      roundNumber: current.roundNumber + 1,
+      activeChallengeId: undefined,
       winnerId: undefined,
     }));
     setSetupWord("");
+    setClueText("");
+    setClueWord("");
+    setContactGuess("");
+    setActiveContactClueId("");
+    setClueDetails({});
     setError("");
   }
 
@@ -351,6 +456,41 @@ function App() {
         <div className="alert" role="alert">
           {error}
         </div>
+      )}
+
+      <section className="scoreboard" aria-label="Round status">
+        <div>
+          <span>Round</span>
+          <strong>{game.roundNumber}</strong>
+        </div>
+        <div>
+          <span>Defender</span>
+          <strong>{defender?.name ?? "None"}</strong>
+        </div>
+        <div>
+          <span>Prefix</span>
+          <strong>{hasRound ? activePrefix : "Not started"}</strong>
+        </div>
+        <div>
+          <span>Progress</span>
+          <strong>{hasRound ? `${progressPercent}%` : "0%"}</strong>
+        </div>
+      </section>
+
+      {activeChallenge && (
+        <section className="challenge-banner">
+          <div>
+            <p className="eyebrow">Challenge called</p>
+            <h2>No more contacts can join</h2>
+            <p>
+              Count down, let the clue giver and contacts shout, then resolve the
+              challenge.
+            </p>
+          </div>
+          <button type="button" onClick={() => resolveChallenge(activeChallenge.id)}>
+            Resolve challenge
+          </button>
+        </section>
       )}
 
       <section className="grid">
@@ -402,6 +542,9 @@ function App() {
               <p>
                 Defender: <strong>{defender?.name}</strong>
               </p>
+              <div className="progress-track" aria-hidden="true">
+                <span style={{ width: `${progressPercent}%` }} />
+              </div>
               <p>{game.usedWords.length} clue words used this round.</p>
               {game.winnerId && (
                 <div className="winner">
@@ -458,10 +601,10 @@ function App() {
               <select
                 value={clueGiverId}
                 onChange={(event) => setClueGiverId(event.target.value)}
-                disabled={!hasRound}
+                disabled={!hasRound || isChallengeLocked}
               >
                 <option value="">Choose player</option>
-                {contactPlayers.map((player) => (
+                {attackers.map((player) => (
                   <option value={player.id} key={player.id}>
                     {player.name}
                   </option>
@@ -474,7 +617,7 @@ function App() {
                 value={clueText}
                 onChange={(event) => setClueText(event.target.value)}
                 placeholder="Example: A type of flower"
-                disabled={!hasRound}
+                disabled={!hasRound || isChallengeLocked}
               />
             </label>
             <label>
@@ -484,10 +627,10 @@ function App() {
                 value={clueWord}
                 onChange={(event) => setClueWord(event.target.value)}
                 placeholder={hasRound ? `Must start with ${activePrefix}` : ""}
-                disabled={!hasRound}
+                disabled={!hasRound || isChallengeLocked}
               />
             </label>
-            <button type="submit" disabled={!hasRound}>
+            <button type="submit" disabled={!hasRound || isChallengeLocked}>
               Add clue
             </button>
           </form>
@@ -502,7 +645,7 @@ function App() {
               <select
                 value={activeContactClueId}
                 onChange={(event) => setActiveContactClueId(event.target.value)}
-                disabled={openClues.length === 0}
+                disabled={openClues.length === 0 || isChallengeLocked}
               >
                 <option value="">Choose clue</option>
                 {openClues.map((clue) => (
@@ -517,10 +660,10 @@ function App() {
               <select
                 value={contactPlayerId}
                 onChange={(event) => setContactPlayerId(event.target.value)}
-                disabled={!activeContactClueId}
+                disabled={!activeContactClueId || isChallengeLocked}
               >
                 <option value="">Choose player</option>
-                {attackers.map((player) => (
+                {contactPlayers.map((player) => (
                   <option value={player.id} key={player.id}>
                     {player.name}
                   </option>
@@ -534,10 +677,13 @@ function App() {
                 value={contactGuess}
                 onChange={(event) => setContactGuess(event.target.value)}
                 placeholder="What word do you think it is?"
-                disabled={!activeContactClueId}
+                disabled={!activeContactClueId || isChallengeLocked}
               />
             </label>
-            <button type="submit" disabled={!activeContactClueId}>
+            <button
+              type="submit"
+              disabled={!activeContactClueId || isChallengeLocked}
+            >
               Declare contact
             </button>
           </form>
@@ -581,23 +727,86 @@ function App() {
               {clue.result && <p className="result">{clue.result}</p>}
 
               {clue.status === "open" && (
-                <div className="actions">
-                  <button type="button" onClick={() => defenderSolved(clue.id)}>
-                    Defender solved it
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => resolveChallenge(clue.id)}
-                    disabled={clue.contacts.length === 0}
-                  >
-                    Challenge
-                  </button>
-                </div>
+                <>
+                  {!isChallengeLocked && (
+                    <div className="detail-row">
+                      <input
+                        aria-label={`Add detail to clue ${clue.text}`}
+                        value={clueDetails[clue.id] ?? ""}
+                        onChange={(event) =>
+                          setClueDetails((current) => ({
+                            ...current,
+                            [clue.id]: event.target.value,
+                          }))
+                        }
+                        placeholder="Add detail if nobody contacts yet"
+                      />
+                      <button
+                        className="ghost"
+                        type="button"
+                        onClick={() => addClueDetail(clue.id)}
+                      >
+                        Add detail
+                      </button>
+                    </div>
+                  )}
+
+                  {activeChallenge?.id === clue.id ? (
+                    <div className="challenge-card">
+                      <strong>3... 2... 1... shout.</strong>
+                      <span>
+                        {clue.contacts.length} contact
+                        {clue.contacts.length === 1 ? "" : "s"} locked in.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => resolveChallenge(clue.id)}
+                      >
+                        Resolve challenge
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="actions">
+                      <button
+                        type="button"
+                        onClick={() => defenderSolved(clue.id)}
+                        disabled={isChallengeLocked}
+                      >
+                        Defender solved it
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startChallenge(clue.id)}
+                        disabled={clue.contacts.length === 0 || isChallengeLocked}
+                      >
+                        Call challenge
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </article>
           ))}
         </div>
       </section>
+
+      {game.history.length > 0 && (
+        <section className="history card">
+          <p className="eyebrow">Recent rounds</p>
+          <h2>Winners</h2>
+          <div className="history-list">
+            {game.history.map((round) => (
+              <div className="history-item" key={round.id}>
+                <strong>{round.winnerName}</strong>
+                <span>
+                  found "{titleCase(round.secretWord)}" against{" "}
+                  {round.defenderName}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="rules card">
         <p className="eyebrow">Quick rules</p>

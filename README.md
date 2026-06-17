@@ -25,8 +25,11 @@ without taking over the social part of the game.
 - Add public clues with private clue words.
 - Let other players privately declare contact.
 - Resolve challenges automatically.
+- Lock contacts once a challenge is called.
+- Add extra clue details when nobody contacts yet.
 - Track used clue words so they cannot be reused.
 - Detect when a clue reveals the defender's word and names the winner.
+- Keep a short history of recent round winners.
 - Save the current game in the browser so you can pause and resume.
 
 ## How Contact Works
