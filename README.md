@@ -11,7 +11,7 @@ hosted as a static site on GitHub Pages.
 
 Once deployed, the game is available at:
 
-https://rudyq.github.io/contact/
+https://radishoux.github.io/contact/
 
 ## What the App Does
 
