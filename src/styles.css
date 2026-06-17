@@ -1,0 +1,296 @@
+:root {
+  color: #152033;
+  background: #f8efe2;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  font-synthesis: none;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  border-radius: 999px;
+  background: #1f6f68;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 800;
+  padding: 0.8rem 1.2rem;
+  transition:
+    transform 140ms ease,
+    background 140ms ease,
+    box-shadow 140ms ease;
+}
+
+button:hover:not(:disabled) {
+  background: #164f4a;
+  box-shadow: 0 12px 24px rgb(31 111 104 / 18%);
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid #dccdbb;
+  border-radius: 18px;
+  background: #fffaf4;
+  color: #152033;
+  padding: 0.85rem 1rem;
+}
+
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+label {
+  display: grid;
+  gap: 0.4rem;
+  color: #4d5d70;
+  font-weight: 700;
+}
+
+.shell {
+  width: min(1160px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 40px 0;
+}
+
+.hero {
+  border-radius: 36px;
+  background:
+    radial-gradient(circle at top left, rgb(255 255 255 / 80%), transparent 38%),
+    linear-gradient(135deg, #ffe2a8, #f9b17a 48%, #d96c75);
+  box-shadow: 0 28px 80px rgb(95 65 40 / 16%);
+  margin-bottom: 24px;
+  padding: clamp(2rem, 6vw, 5rem);
+}
+
+.hero h1 {
+  color: #172033;
+  font-size: clamp(3rem, 12vw, 7.5rem);
+  letter-spacing: -0.08em;
+  line-height: 0.88;
+  margin: 0;
+}
+
+.hero p:last-child {
+  max-width: 650px;
+  color: #3a3940;
+  font-size: 1.2rem;
+  margin: 1.25rem 0 0;
+}
+
+.eyebrow {
+  color: #b0444f;
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  margin: 0 0 0.45rem;
+  text-transform: uppercase;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.card {
+  border: 1px solid rgb(92 68 44 / 10%);
+  border-radius: 28px;
+  background: rgb(255 250 244 / 88%);
+  box-shadow: 0 20px 60px rgb(66 45 27 / 10%);
+  padding: 24px;
+}
+
+.card h2 {
+  color: #172033;
+  font-size: clamp(1.55rem, 3vw, 2.25rem);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin: 0 0 1rem;
+}
+
+.card-heading {
+  align-items: start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.inline-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.stack {
+  display: grid;
+  gap: 14px;
+}
+
+.player-list,
+.clue-list {
+  display: grid;
+  gap: 12px;
+}
+
+.player {
+  align-items: center;
+  border: 1px solid #eadfce;
+  border-radius: 20px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  padding: 12px;
+}
+
+.player strong,
+.winner,
+.result {
+  border-radius: 999px;
+  background: #e4f3ee;
+  color: #1f6f68;
+  font-weight: 900;
+  padding: 0.35rem 0.7rem;
+}
+
+.ghost {
+  background: #efe2d2;
+  color: #584737;
+}
+
+.ghost:hover:not(:disabled) {
+  background: #e5d2bd;
+}
+
+.danger {
+  color: #9e2f3c;
+}
+
+.prefix-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.prefix {
+  align-items: center;
+  aspect-ratio: 1;
+  background: #172033;
+  border-radius: 28px;
+  color: #fff5e8;
+  display: inline-flex;
+  font-size: clamp(3rem, 10vw, 6rem);
+  font-weight: 950;
+  justify-content: center;
+  letter-spacing: 0.03em;
+  padding: 1.2rem;
+  width: min(100%, 260px);
+}
+
+.alert {
+  border: 1px solid #e6ad83;
+  border-radius: 20px;
+  background: #fff0df;
+  color: #8f3d12;
+  font-weight: 800;
+  margin-bottom: 20px;
+  padding: 1rem 1.2rem;
+}
+
+.clue {
+  border: 1px solid #eadfce;
+  border-radius: 24px;
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.clue.success {
+  border-color: #8bc8b6;
+  background: #f1fbf7;
+}
+
+.clue.winner {
+  border-color: #f0a661;
+  background: #fff3df;
+}
+
+.clue.void {
+  opacity: 0.72;
+}
+
+.clue-text {
+  color: #172033;
+  font-size: 1.18rem;
+  font-weight: 850;
+  margin: 0;
+}
+
+.muted {
+  color: #6c7886;
+  margin: 0;
+}
+
+.contacts {
+  color: #4d5d70;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rules {
+  margin-top: 20px;
+}
+
+.rules ul {
+  color: #4d5d70;
+  margin-bottom: 0;
+}
+
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .player,
+  .inline-form {
+    grid-template-columns: 1fr;
+  }
+
+  .card-heading {
+    display: grid;
+  }
+}
